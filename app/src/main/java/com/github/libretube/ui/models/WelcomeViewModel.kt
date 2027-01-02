@@ -19,6 +19,11 @@ import com.github.libretube.repo.UserDataRepositoryHelper
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 
+enum class WelcomeActivityProgress {
+    ChooseSynchronizationMethod,
+    GrantPermissions,
+    Finished
+}
 class WelcomeViewModel(
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -51,23 +56,40 @@ class WelcomeViewModel(
         }
     }
 
-    fun refreshAndNavigate() {
-        savedStateHandle[UI_STATE] = _uiState.value.copy(navigateToMain = Unit)
+    fun setNotificationPermsGranted() {
+        savedStateHandle[UI_STATE] = _uiState.value.copy(notificationPermissionsGranted = true)
     }
 
-    fun onNavigated() {
-        savedStateHandle[UI_STATE] = _uiState.value.copy(navigateToMain = null)
+    fun setBatteryOptimizationDisabled() {
+        savedStateHandle[UI_STATE] = _uiState.value.copy(batteryOptimizationDisabled = true)
+    }
+
+    fun advanceProgress() {
+        savedStateHandle[UI_STATE] = _uiState.value.copy(currentProgress = when (_uiState.value.currentProgress) {
+            WelcomeActivityProgress.ChooseSynchronizationMethod -> WelcomeActivityProgress.GrantPermissions
+            WelcomeActivityProgress.GrantPermissions -> WelcomeActivityProgress.Finished
+            else -> throw IllegalStateException()
+        })
+    }
+
+    fun restoreProgress() {
+        savedStateHandle[UI_STATE] = _uiState.value.copy(currentProgress = when (_uiState.value.currentProgress) {
+            WelcomeActivityProgress.GrantPermissions -> WelcomeActivityProgress.ChooseSynchronizationMethod
+            else -> throw IllegalStateException()
+        })
     }
 
     @Parcelize
     data class UiState(
+        val currentProgress: WelcomeActivityProgress = WelcomeActivityProgress.ChooseSynchronizationMethod,
         val syncServerType: SyncServerType = UserDataRepositoryHelper.syncServerType,
         val loggedIn: Boolean = false,
         val selectedPipedInstance: String? = PreferenceHelper.getString(
             PreferenceKeys.AUTH_INSTANCE,
             ""
         ).ifBlank { null },
-        val navigateToMain: Unit? = null,
+        val notificationPermissionsGranted: Boolean = false,
+        val batteryOptimizationDisabled: Boolean = false,
     ) : Parcelable
 
     companion object {
